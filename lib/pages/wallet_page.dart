@@ -40,7 +40,10 @@ class _WalletPageState extends State<WalletPage> {
                   itemCount: _accountBalances.length,
                   itemBuilder: (context, index) {
                     final item = _accountBalances[index];
-                    final balance = item['current_balance'] ?? 0;
+                    // Convert integer cents (1000) into RM 10.00 format
+                    final num rawBalance = item['current_balance'] ?? 0;
+                    final double doubleBalance = rawBalance / 100.0;
+                    final String formattedBalance = doubleBalance.toStringAsFixed(2);
 
                     return Card(
                       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -56,11 +59,11 @@ class _WalletPageState extends State<WalletPage> {
                         title: Text(item['account_name']),
                         subtitle: Text('Type: ${item['account_type']}'),
                         trailing: Text(
-                          'RM $balance',
+                          'RM $formattedBalance',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: balance >= 0 ? Colors.green : Colors.red,
+                            color: doubleBalance >= 0 ? Colors.green : Colors.red,
                           ),
                         ),
                       ),

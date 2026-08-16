@@ -49,21 +49,23 @@ class _TrackerPageState extends State<TrackerPage> {
     ''');
 
     if (expenseStats.isNotEmpty && expenseStats.first['total'] != null) {
-      final totalExp = (expenseStats.first['total'] as num).toDouble();
+      // Convert raw integer cents to RM float
+      final totalExpInRM = (expenseStats.first['total'] as num).toDouble() / 100.0;
       final daysExp = (expenseStats.first['active_days'] as num?)?.toInt() ?? 1;
       final monthsExp = (expenseStats.first['active_months'] as num?)?.toInt() ?? 1;
 
-      _avgDailyExpense = totalExp / (daysExp > 0 ? daysExp : 1);
-      _avgMonthlyExpense = totalExp / (monthsExp > 0 ? monthsExp : 1);
+      _avgDailyExpense = totalExpInRM / (daysExp > 0 ? daysExp : 1);
+      _avgMonthlyExpense = totalExpInRM / (monthsExp > 0 ? monthsExp : 1);
     }
 
     if (incomeStats.isNotEmpty && incomeStats.first['total'] != null) {
-      final totalInc = (incomeStats.first['total'] as num).toDouble();
+      // Convert raw integer cents to RM float
+      final totalIncInRM = (incomeStats.first['total'] as num).toDouble() / 100.0;
       final daysInc = (incomeStats.first['active_days'] as num?)?.toInt() ?? 1;
       final monthsInc = (incomeStats.first['active_months'] as num?)?.toInt() ?? 1;
 
-      _avgDailyIncome = totalInc / (daysInc > 0 ? daysInc : 1);
-      _avgMonthlyIncome = totalInc / (monthsInc > 0 ? monthsInc : 1);
+      _avgDailyIncome = totalIncInRM / (daysInc > 0 ? daysInc : 1);
+      _avgMonthlyIncome = totalIncInRM / (monthsInc > 0 ? monthsInc : 1);
     }
 
     final topExpResult = await db.rawQuery('''
@@ -142,6 +144,19 @@ class _TrackerPageState extends State<TrackerPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Format top expense/income category totals from integer cents to RM string
+    String formattedTopExpense = '-';
+    if (_topExpenseCategory != null && _topExpenseCategory!['total_amount'] != null) {
+      final num rawCents = _topExpenseCategory!['total_amount'] as num;
+      formattedTopExpense = 'RM ${(rawCents / 100.0).toStringAsFixed(2)}';
+    }
+
+    String formattedTopIncome = '-';
+    if (_topIncomeCategory != null && _topIncomeCategory!['total_amount'] != null) {
+      final num rawCents = _topIncomeCategory!['total_amount'] as num;
+      formattedTopIncome = 'RM ${(rawCents / 100.0).toStringAsFixed(2)}';
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Analytics & Trends'),
@@ -213,9 +228,7 @@ class _TrackerPageState extends State<TrackerPage> {
                         trailing: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 110),
                           child: Text(
-                            _topExpenseCategory != null
-                                ? 'RM ${_topExpenseCategory!['total_amount']}'
-                                : '-',
+                            formattedTopExpense,
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
@@ -247,9 +260,7 @@ class _TrackerPageState extends State<TrackerPage> {
                         trailing: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 110),
                           child: Text(
-                            _topIncomeCategory != null
-                                ? 'RM ${_topIncomeCategory!['total_amount']}'
-                                : '-',
+                            formattedTopIncome,
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,

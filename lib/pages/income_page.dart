@@ -62,6 +62,7 @@ class _IncomePageState extends State<IncomePage> {
       lastDate: DateTime(2100),
     );
     if (picked != null && picked != _selectedDate) {
+      if (!mounted) return;
       setState(() {
         _selectedDate = picked;
       });
@@ -74,7 +75,10 @@ class _IncomePageState extends State<IncomePage> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
-    final int value = int.parse(_valueController.text.trim());
+    // Convert decimal input (e.g., 10.00) into integer cents (1000)
+    final double userAmount = double.parse(_valueController.text.trim());
+    final int valueInCents = (userAmount * 100).round();
+
     final String dateStr = _selectedDate.toIso8601String().split('T')[0];
 
     final db = await _dbHelper.database;
@@ -83,7 +87,7 @@ class _IncomePageState extends State<IncomePage> {
       'description': _descriptionController.text.trim().isEmpty 
           ? null 
           : _descriptionController.text.trim(),
-      'value': value,
+      'value': valueInCents, // Store in cents
       'transaction_type': 'Income',
       'category_id': _selectedCategoryId,
       'account_type_id': _selectedAccountTypeId,
@@ -134,27 +138,29 @@ class _IncomePageState extends State<IncomePage> {
                     ),
                     const SizedBox(height: 16),
 
+                    // AMOUNT INPUT
                     TextFormField(
                       controller: _valueController,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
-                        labelText: 'Income Amount (Value)',
+                        labelText: 'Income Amount',
                         prefixText: 'RM ',
                         border: OutlineInputBorder(),
-                        hintText: '0',
+                        hintText: '10.00',
                       ),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
                           return 'Please enter an amount';
                         }
-                        if (int.tryParse(val.trim()) == null) {
-                          return 'Enter a valid whole number';
+                        if (double.tryParse(val.trim()) == null) {
+                          return 'Enter a valid amount (e.g., 10.00)';
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
 
+                    // CATEGORY DROPDOWN
                     DropdownButtonFormField<int>(
                       isExpanded: true,
                       initialValue: _selectedCategoryId,
@@ -177,6 +183,7 @@ class _IncomePageState extends State<IncomePage> {
                     ),
                     const SizedBox(height: 16),
 
+                    // ACCOUNT TYPE DROPDOWN
                     DropdownButtonFormField<int>(
                       isExpanded: true,
                       initialValue: _selectedAccountTypeId,
@@ -188,12 +195,15 @@ class _IncomePageState extends State<IncomePage> {
                         final int id = (acc['account_id'] ?? acc['id']) as int;
                         final String name = (acc['account_name'] ?? acc['name'] ?? 'Unknown') as String;
                         final String type = (acc['account_type'] ?? acc['type'] ?? 'General') as String;
-                        final num balance = acc['current_balance'] ?? 0;
+                        
+                        // Divide raw cents balance by 100 for display
+                        final num rawBalance = acc['current_balance'] ?? 0;
+                        final String formattedBalance = (rawBalance / 100).toStringAsFixed(2);
 
                         return DropdownMenuItem<int>(
                           value: id,
                           child: Text(
-                            '$name ($type) - Balance: RM ${balance.toStringAsFixed(2)}',
+                            '$name ($type) - Balance: RM $formattedBalance',
                             overflow: TextOverflow.ellipsis,
                             maxLines: 1,
                           ),

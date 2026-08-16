@@ -2,7 +2,9 @@ import 'package:bakira/pages/transfer_page.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 
-import 'settings_transaction_page.dart'; // 1. Import your new settings view
+import '../core/db_helper.dart'; // 1. Import DB Helper
+import '../widgets/confirm_dialog.dart'; // 2. Import Reusable Confirm Dialog
+import 'settings_transaction_page.dart'; 
 import 'income_page.dart';
 import 'expenditure_page.dart';
 
@@ -16,6 +18,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late DateTime _now;
   Timer? _timer;
+  final DBHelper _dbHelper = DBHelper();
 
   @override
   void initState() {
@@ -37,6 +40,39 @@ class _HomePageState extends State<HomePage> {
 
   // Helper method to pad single digits with a leading zero (e.g. 9 -> 09)
   String _twoDigits(int n) => n.toString().padLeft(2, '0');
+
+  // Helper to handle the reset flow with confirmation
+  Future<void> _handleDatabaseReset() async {
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: 'Reset Entire Database?',
+      content: 'This action will permanently delete all transactions, wishlist items, debts, and budget records. Your account balances will be set back to RM 0.00.',
+      confirmText: 'Reset Everything',
+      confirmColor: Colors.red.shade700,
+      requireMatchText: 'RESET', // User must type "RESET" to enable button
+    );
+
+    if (confirmed && mounted) {
+      try {
+        await _dbHelper.clearAllData();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Database reset successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error resetting database: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -120,14 +156,14 @@ class _HomePageState extends State<HomePage> {
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => const TransferPage()
+                  MaterialPageRoute(
+                    builder: (context) => const TransferPage(),
                   ),
                 );
               },
               child: const Text('Transfer'),
             ),
             const SizedBox(height: 12),
-            // 2. Updated Settings Button Navigation
             ElevatedButton(
               onPressed: () {
                 Navigator.push(
@@ -138,6 +174,18 @@ class _HomePageState extends State<HomePage> {
                 );
               },
               child: const Text('Settings'),
+            ),
+            const SizedBox(height: 12),
+            
+            // 3. Reset Database Button
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.red.shade700,
+                side: BorderSide(color: Colors.red.shade300),
+              ),
+              onPressed: _handleDatabaseReset,
+              icon: const Icon(Icons.delete_forever, size: 20),
+              label: const Text('Reset Database'),
             ),
           ],
         ),

@@ -81,7 +81,11 @@ class _LogbookPageState extends State<LogbookPage> {
 
   @override
   Widget build(BuildContext context) {
-    final int monthNet = _totalIncome - _totalExpense;
+    final int monthNetCents = _totalIncome - _totalExpense;
+
+    final String formattedIncome = (_totalIncome / 100.0).toStringAsFixed(2);
+    final String formattedExpense = (_totalExpense / 100.0).toStringAsFixed(2);
+    final String formattedMonthNet = (monthNetCents / 100.0).toStringAsFixed(2);
 
     return Scaffold(
       appBar: AppBar(
@@ -148,10 +152,10 @@ class _LogbookPageState extends State<LogbookPage> {
                           const Text('Income / Expense',
                               style: TextStyle(color: Colors.grey, fontSize: 12)),
                           const SizedBox(height: 6),
-                          Text('In:  RM $_totalIncome',
+                          Text('In:  RM $formattedIncome',
                               style: const TextStyle(
                                   color: Colors.green, fontWeight: FontWeight.bold)),
-                          Text('Out: RM $_totalExpense',
+                          Text('Out: RM $formattedExpense',
                               style: const TextStyle(
                                   color: Colors.red, fontWeight: FontWeight.bold)),
                         ],
@@ -171,11 +175,11 @@ class _LogbookPageState extends State<LogbookPage> {
                               style: TextStyle(color: Colors.grey, fontSize: 12)),
                           const SizedBox(height: 6),
                           Text(
-                            'RM $monthNet',
+                            'RM $formattedMonthNet',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: monthNet >= 0 ? Colors.green.shade700 : Colors.red.shade700,
+                              color: monthNetCents >= 0 ? Colors.green.shade700 : Colors.red.shade700,
                             ),
                           ),
                         ],
@@ -206,17 +210,24 @@ class _LogbookPageState extends State<LogbookPage> {
                               DataColumn(label: Text('Net', style: TextStyle(fontWeight: FontWeight.bold))),
                             ],
                             rows: _dailyLogs.map((row) {
-                              final int net = row['daily_net'] ?? 0;
+                              final num rawIncome = row['total_income'] ?? 0;
+                              final num rawExpense = row['total_expense'] ?? 0;
+                              final num rawNet = row['daily_net'] ?? 0;
+
+                              final String incStr = (rawIncome / 100.0).toStringAsFixed(2);
+                              final String expStr = (rawExpense / 100.0).toStringAsFixed(2);
+                              final String netStr = (rawNet / 100.0).toStringAsFixed(2);
+
                               return DataRow(cells: [
                                 DataCell(Text(row['date'].toString())),
-                                DataCell(Text('${row['total_income']}', style: const TextStyle(color: Colors.green))),
-                                DataCell(Text('${row['total_expense']}', style: const TextStyle(color: Colors.red))),
+                                DataCell(Text('RM $incStr', style: const TextStyle(color: Colors.green))),
+                                DataCell(Text('RM $expStr', style: const TextStyle(color: Colors.red))),
                                 DataCell(
                                   Text(
-                                    'RM $net',
+                                    'RM $netStr',
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
-                                      color: net >= 0 ? Colors.green.shade700 : Colors.red,
+                                      color: rawNet >= 0 ? Colors.green.shade700 : Colors.red,
                                     ),
                                   ),
                                 ),

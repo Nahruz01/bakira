@@ -173,6 +173,10 @@ class _LogbookDetailPageState extends State<LogbookDetailPage> {
                           final isIncome = item['transaction_type'] == 'Income';
                           final isExpense = item['transaction_type'] == 'Expense';
 
+                          // Convert integer cents stored in DB to RM double representation
+                          final num rawCents = item['value'] ?? 0;
+                          final String formattedValue = (rawCents / 100.0).toStringAsFixed(2);
+
                           return Card(
                             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                             child: ListTile(
@@ -203,7 +207,7 @@ class _LogbookDetailPageState extends State<LogbookDetailPage> {
                                 '${item['date']} • ${item['account_name'] ?? 'Account'} ${item['source_vendor'] != null ? '• ${item['source_vendor']}' : ''}',
                               ),
                               trailing: Text(
-                                '${isExpense ? '-' : isIncome ? '+' : ''} RM ${item['value']}',
+                                '${isExpense ? '-' : isIncome ? '+' : ''} RM $formattedValue',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,

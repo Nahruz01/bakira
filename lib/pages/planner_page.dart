@@ -53,12 +53,14 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
       SELECT SUM(value) AS total 
       FROM transaction_record 
       WHERE transaction_type = 'Expense' 
+        AND category_id IS NOT NULL
         AND date LIKE ?
     ''', ['$currentMonth%']);
 
-    double totalExp = 0.0;
+    double totalExpInRM = 0.0;
     if (expenseResult.isNotEmpty && expenseResult.first['total'] != null) {
-      totalExp = (expenseResult.first['total'] as num).toDouble();
+      final num totalCents = expenseResult.first['total'] as num;
+      totalExpInRM = totalCents / 100.0;
     }
 
     if (!mounted) return;
@@ -67,7 +69,7 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
       _wishlist = wishData;
       _debts = debtData;
       _currentBudget = budgetData;
-      _currentMonthExpense = totalExp;
+      _currentMonthExpense = totalExpInRM;
       _isLoading = false;
     });
   }
@@ -88,7 +90,11 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Goal Name')),
-              TextField(controller: valController, decoration: const InputDecoration(labelText: 'Target Value (RM)'), keyboardType: TextInputType.number),
+              TextField(
+                controller: valController, 
+                decoration: const InputDecoration(labelText: 'Target Value (RM)', hintText: '10.00'), 
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              ),
               TextField(controller: descController, decoration: const InputDecoration(labelText: 'Description (Optional)')),
             ],
           ),
@@ -98,12 +104,13 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
           ElevatedButton(
             onPressed: () async {
               final name = nameController.text.trim();
-              final val = int.tryParse(valController.text.trim()) ?? 0;
+              final double? parsedVal = double.tryParse(valController.text.trim());
               final desc = descController.text.trim();
 
-              if (name.isNotEmpty && val > 0) {
+              if (name.isNotEmpty && parsedVal != null && parsedVal > 0) {
+                final int cents = (parsedVal * 100).round();
                 Navigator.pop(ctx);
-                await _dbHelper.insertWishlistItem(name, val, desc);
+                await _dbHelper.insertWishlistItem(name, cents, desc);
                 _loadPlannerData();
               }
             },
@@ -128,7 +135,11 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Lender / Debt Name')),
-              TextField(controller: valController, decoration: const InputDecoration(labelText: 'Total Debt Amount (RM)'), keyboardType: TextInputType.number),
+              TextField(
+                controller: valController, 
+                decoration: const InputDecoration(labelText: 'Total Debt Amount (RM)', hintText: '10.00'), 
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              ),
               TextField(controller: whenController, decoration: const InputDecoration(labelText: 'Due Date / Notes')),
             ],
           ),
@@ -138,12 +149,13 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
           ElevatedButton(
             onPressed: () async {
               final name = nameController.text.trim();
-              final val = int.tryParse(valController.text.trim()) ?? 0;
+              final double? parsedVal = double.tryParse(valController.text.trim());
               final when = whenController.text.trim();
 
-              if (name.isNotEmpty && val > 0) {
+              if (name.isNotEmpty && parsedVal != null && parsedVal > 0) {
+                final int cents = (parsedVal * 100).round();
                 Navigator.pop(ctx);
-                await _dbHelper.insertDebtItem(name, val, when);
+                await _dbHelper.insertDebtItem(name, cents, when);
                 _loadPlannerData();
               }
             },
@@ -155,8 +167,13 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
   }
 
   void _showSetBudgetDialog() {
+    double initialRm = 0.0;
+    if (_currentBudget != null && _currentBudget!['month_limit'] != null) {
+      initialRm = (_currentBudget!['month_limit'] as num) / 100.0;
+    }
+
     final valController = TextEditingController(
-      text: _currentBudget != null ? _currentBudget!['month_limit'].toString() : '',
+      text: initialRm > 0 ? initialRm.toStringAsFixed(2) : '',
     );
     final String currentMonth = DateTime.now().toIso8601String().substring(0, 7);
 
@@ -166,17 +183,18 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
         title: Text('Monthly Limit ($currentMonth)'),
         content: TextField(
           controller: valController,
-          decoration: const InputDecoration(labelText: 'Budget Limit (RM)'),
-          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Budget Limit (RM)', hintText: '500.00'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              final val = int.tryParse(valController.text.trim()) ?? 0;
-              if (val > 0) {
+              final double? parsedVal = double.tryParse(valController.text.trim());
+              if (parsedVal != null && parsedVal > 0) {
+                final int cents = (parsedVal * 100).round();
                 Navigator.pop(ctx);
-                await _dbHelper.setMonthlyBudget(currentMonth, val);
+                await _dbHelper.setMonthlyBudget(currentMonth, cents);
                 _loadPlannerData();
               }
             },
@@ -199,8 +217,8 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
       itemCount: _wishlist.length,
       itemBuilder: (context, index) {
         final item = _wishlist[index];
-        final double target = (item['target_value'] as num).toDouble();
-        final double saved = (item['current_saved'] as num).toDouble();
+        final double target = ((item['target_value'] as num? ?? 0) / 100.0);
+        final double saved = ((item['current_saved'] as num? ?? 0) / 100.0);
         final double progress = target > 0 ? (saved / target).clamp(0.0, 1.0) : 0.0;
         final bool isAchieved = item['achieve'] == 1 || saved >= target;
 
@@ -237,7 +255,7 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
                   ),
                 const SizedBox(height: 8),
                 Text(
-                  'Saved: RM ${saved.toStringAsFixed(0)} / RM ${target.toStringAsFixed(0)}',
+                  'Saved: RM ${saved.toStringAsFixed(2)} / RM ${target.toStringAsFixed(2)}',
                   style: TextStyle(color: Colors.grey.shade700),
                 ),
                 const SizedBox(height: 8),
@@ -266,8 +284,8 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
       itemCount: _debts.length,
       itemBuilder: (context, index) {
         final debt = _debts[index];
-        final double total = (debt['total_debt'] as num).toDouble();
-        final double paid = (debt['total_paid'] as num).toDouble();
+        final double total = ((debt['total_debt'] as num? ?? 0) / 100.0);
+        final double paid = ((debt['total_paid'] as num? ?? 0) / 100.0);
         final double remaining = total - paid;
         final double progress = total > 0 ? (paid / total).clamp(0.0, 1.0) : 0.0;
 
@@ -301,7 +319,7 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
                   Text('Due: ${debt['paid_when']}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
                 const SizedBox(height: 8),
                 Text(
-                  'Remaining: RM ${remaining.toStringAsFixed(0)} / RM ${total.toStringAsFixed(0)}',
+                  'Remaining: RM ${remaining.toStringAsFixed(2)} / RM ${total.toStringAsFixed(2)}',
                   style: TextStyle(color: Colors.grey.shade700),
                 ),
                 const SizedBox(height: 8),
@@ -322,7 +340,7 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
 
   Widget _buildBudgetTab() {
     final String currentMonth = DateTime.now().toIso8601String().substring(0, 7);
-    final double limit = _currentBudget != null ? (_currentBudget!['month_limit'] as num).toDouble() : 0.0;
+    final double limit = _currentBudget != null ? ((_currentBudget!['month_limit'] as num) / 100.0) : 0.0;
     final double spent = _currentMonthExpense;
     
     final double progress = limit > 0 ? (spent / limit).clamp(0.0, 1.0) : 0.0;
@@ -346,7 +364,6 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // FLEXIBLE HEADER WITH SAFE OVERFLOW PROTECTION
                 Row(
                   children: [
                     Icon(Icons.account_balance_wallet, color: themeColor),
@@ -407,7 +424,7 @@ class _PlannerPageState extends State<PlannerPage> with SingleTickerProviderStat
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          'Cap: RM ${limit.toStringAsFixed(0)}',
+                          'Cap: RM ${limit.toStringAsFixed(2)}',
                           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,

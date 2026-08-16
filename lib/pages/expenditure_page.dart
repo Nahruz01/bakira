@@ -85,7 +85,10 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
-    final int value = int.parse(_valueController.text.trim());
+    // Convert decimal input (e.g. 10.00) into integer cents (1000)
+    final double userAmount = double.parse(_valueController.text.trim());
+    final int valueInCents = (userAmount * 100).round();
+    
     final String dateStr = _selectedDate.toIso8601String().split('T')[0];
 
     final db = await _dbHelper.database;
@@ -94,7 +97,7 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
       'description': _descriptionController.text.trim().isEmpty
           ? null
           : _descriptionController.text.trim(),
-      'value': value,
+      'value': valueInCents, // Stores 1000 for RM 10.00
       'transaction_type': 'Expense',
       'category_id': _selectedCategoryId,
       'account_type_id': _selectedAccountTypeId,
@@ -153,19 +156,19 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
                     // AMOUNT INPUT
                     TextFormField(
                       controller: _valueController,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
-                        labelText: 'Expense Amount (Value)',
+                        labelText: 'Expense Amount',
                         prefixText: 'RM ',
                         border: OutlineInputBorder(),
-                        hintText: '0',
+                        hintText: '10.00',
                       ),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
                           return 'Please enter an amount';
                         }
-                        if (int.tryParse(val.trim()) == null) {
-                          return 'Enter a valid whole number';
+                        if (double.tryParse(val.trim()) == null) {
+                          return 'Enter a valid amount (e.g., 10.00)';
                         }
                         return null;
                       },
@@ -207,12 +210,15 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
                         final int id = (acc['account_id'] ?? acc['id']) as int;
                         final String name = (acc['account_name'] ?? acc['name'] ?? 'Unknown') as String;
                         final String type = (acc['account_type'] ?? acc['type'] ?? 'General') as String;
-                        final num balance = acc['current_balance'] ?? 0;
+                        
+                        // Convert integer cents (e.g. 1000) to double display (RM 10.00)
+                        final num rawBalance = acc['current_balance'] ?? 0;
+                        final String formattedBalance = (rawBalance / 100).toStringAsFixed(2);
 
                         return DropdownMenuItem<int>(
                           value: id,
                           child: Text(
-                            '$name ($type) - Balance: RM ${balance.toStringAsFixed(2)}',
+                            '$name ($type) - Balance: RM $formattedBalance',
                             overflow: TextOverflow.ellipsis,
                             maxLines: 1,
                           ),
@@ -238,10 +244,12 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
                           child: Text('None (Standard Expense)'),
                         ),
                         ..._debts.map((debt) {
+                          final num rawTarget = debt['value'] ?? 0;
+                          final String formattedTarget = (rawTarget / 100).toStringAsFixed(2);
                           return DropdownMenuItem<int?>(
                             value: debt['id'] as int,
                             child: Text(
-                              '${debt['debt_to']} (Target: RM ${debt['value']})',
+                              '${debt['debt_to']} (Target: RM $formattedTarget)',
                               overflow: TextOverflow.ellipsis,
                               maxLines: 1,
                             ),
@@ -272,10 +280,12 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
                           child: Text('None (Standard Expense)'),
                         ),
                         ..._wishlists.map((wish) {
+                          final num rawTarget = wish['value'] ?? 0;
+                          final String formattedTarget = (rawTarget / 100).toStringAsFixed(2);
                           return DropdownMenuItem<int?>(
                             value: wish['id'] as int,
                             child: Text(
-                              '${wish['wish_name']} (Target: RM ${wish['value']})',
+                              '${wish['wish_name']} (Target: RM $formattedTarget)',
                               overflow: TextOverflow.ellipsis,
                               maxLines: 1,
                             ),

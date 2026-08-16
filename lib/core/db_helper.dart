@@ -182,6 +182,25 @@ class DBHelper {
     ''');
   }
 
+Future<void> clearAllData() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      // 1. Delete transactions first (maintains foreign key integrity)
+      await txn.delete('transaction_record');
+      
+      // 2. Clear planner goals and targets
+      await txn.delete('wishlist');
+      await txn.delete('debt');
+      
+      // 3. Clear monthly budgets (Table name is 'budget', not 'monthly_budget')
+      await txn.delete('budget');
+
+      // 4. Optional: Clear monthly balance snapshots
+      await txn.delete('account_monthly_snapshot');
+    });
+  }
+
+
   // --- WISHLIST OPERATIONS ---
   Future<List<Map<String, dynamic>>> fetchWishlistWithProgress() async {
     final db = await database;

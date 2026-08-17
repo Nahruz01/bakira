@@ -33,7 +33,8 @@ class _IncomePageState extends State<IncomePage> {
 
   Future<void> _loadDropdownData() async {
     setState(() => _isLoading = true);
-    final categories = await _dbHelper.fetchAllCategories();
+    // Fetch only Income-type categories
+    final categories = await _dbHelper.fetchCategoriesByType('Income');
     final accountTypes = await _dbHelper.fetchAccountBalances();
     
     if (!mounted) return;
@@ -165,7 +166,7 @@ class _IncomePageState extends State<IncomePage> {
                       isExpanded: true,
                       initialValue: _selectedCategoryId,
                       decoration: const InputDecoration(
-                        labelText: 'Category',
+                        labelText: 'Income Category',
                         border: OutlineInputBorder(),
                       ),
                       items: _categories.map((cat) {
@@ -196,7 +197,6 @@ class _IncomePageState extends State<IncomePage> {
                         final String name = (acc['account_name'] ?? acc['name'] ?? 'Unknown') as String;
                         final String type = (acc['account_type'] ?? acc['type'] ?? 'General') as String;
                         
-                        // Divide raw cents balance by 100 for display
                         final num rawBalance = acc['current_balance'] ?? 0;
                         final String formattedBalance = (rawBalance / 100).toStringAsFixed(2);
 

@@ -37,7 +37,8 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
 
   Future<void> _loadDropdownData() async {
     setState(() => _isLoading = true);
-    final categories = await _dbHelper.fetchAllCategories();
+    // Fetch only Expense-type categories
+    final categories = await _dbHelper.fetchCategoriesByType('Expense');
     final accountTypes = await _dbHelper.fetchAccountBalances();
     
     final db = await _dbHelper.database;
@@ -97,7 +98,7 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
       'description': _descriptionController.text.trim().isEmpty
           ? null
           : _descriptionController.text.trim(),
-      'value': valueInCents, // Stores 1000 for RM 10.00
+      'value': valueInCents,
       'transaction_type': 'Expense',
       'category_id': _selectedCategoryId,
       'account_type_id': _selectedAccountTypeId,
@@ -136,7 +137,6 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // DATE PICKER
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.calendar_today, color: Colors.red),
@@ -180,7 +180,7 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
                       isExpanded: true,
                       initialValue: _selectedCategoryId,
                       decoration: const InputDecoration(
-                        labelText: 'Category',
+                        labelText: 'Expense Category',
                         border: OutlineInputBorder(),
                       ),
                       items: _categories.map((cat) {
@@ -211,7 +211,6 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
                         final String name = (acc['account_name'] ?? acc['name'] ?? 'Unknown') as String;
                         final String type = (acc['account_type'] ?? acc['type'] ?? 'General') as String;
                         
-                        // Convert integer cents (e.g. 1000) to double display (RM 10.00)
                         final num rawBalance = acc['current_balance'] ?? 0;
                         final String formattedBalance = (rawBalance / 100).toStringAsFixed(2);
 
@@ -304,7 +303,6 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
                     const Divider(thickness: 1),
                     const SizedBox(height: 12),
 
-                    // OPTIONAL DETAILS
                     TextFormField(
                       controller: _descriptionController,
                       decoration: const InputDecoration(
@@ -335,7 +333,6 @@ class _ExpenditurePageState extends State<ExpenditurePage> {
                     ),
                     const SizedBox(height: 24),
 
-                    // SAVE BUTTON
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.red.shade700,

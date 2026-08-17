@@ -21,7 +21,7 @@ class DBHelper {
 
     return await openDatabase(
       path,
-      version: 3, // Incremented version number
+      version: 4,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON;');
       },
@@ -60,6 +60,9 @@ class DBHelper {
           await db.execute('ALTER TABLE transaction_record ADD COLUMN wishlist_id INTEGER REFERENCES wishlist(id) ON DELETE SET NULL;');
           await db.execute('ALTER TABLE transaction_record ADD COLUMN debt_id INTEGER REFERENCES debt(id) ON DELETE SET NULL;');
         }
+        if (oldVersion < 4) {
+          await db.execute("ALTER TABLE category ADD COLUMN type TEXT NOT NULL DEFAULT 'Expense';");
+        }
       },
     );
   }
@@ -69,7 +72,8 @@ class DBHelper {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS category (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL
+        name TEXT NOT NULL,
+        type TEXT NOT NULL CHECK (type IN ('Income', 'Expense', 'Transfer'))
       );
     ''');
 
@@ -182,24 +186,16 @@ class DBHelper {
     ''');
   }
 
-Future<void> clearAllData() async {
+  Future<void> clearAllData() async {
     final db = await database;
     await db.transaction((txn) async {
-      // 1. Delete transactions first (maintains foreign key integrity)
       await txn.delete('transaction_record');
-      
-      // 2. Clear planner goals and targets
       await txn.delete('wishlist');
       await txn.delete('debt');
-      
-      // 3. Clear monthly budgets (Table name is 'budget', not 'monthly_budget')
       await txn.delete('budget');
-
-      // 4. Optional: Clear monthly balance snapshots
       await txn.delete('account_monthly_snapshot');
     });
   }
-
 
   // --- WISHLIST OPERATIONS ---
   Future<List<Map<String, dynamic>>> fetchWishlistWithProgress() async {
@@ -304,21 +300,59 @@ Future<void> clearAllData() async {
   }
 
   // --- CATEGORY OPERATIONS ---
-  Future<List<Map<String, dynamic>>> fetchAllCategories() async {
+  Future<List<Map<String, dynamic>>> fetchAllCategories({String? type}) async {
     final db = await database;
+    if (type != null) {
+      return await db.query(
+        'category',
+        where: 'type = ?',
+        whereArgs: [type],
+        orderBy: 'id DESC',
+      );
+    }
     return await db.query('category', orderBy: 'id DESC');
   }
 
-  Future<int> insertCategory(String name) async {
-    final db = await database;
-    return await db.insert('category', {'name': name});
+  // Alias method requested by form pages
+  Future<List<Map<String, dynamic>>> fetchCategoriesByType(String type) async {
+    return await fetchAllCategories(type: type);
   }
 
-  Future<int> updateCategory(int catId, String newName) async {
+  // Gets category ID by name, creating it if it doesn't exist
+  Future<int> getOrCreateCategory(String name, {String type = 'Expense'}) async {
+    final db = await database;
+    final results = await db.query(
+      'category',
+      where: 'name = ?',
+      whereArgs: [name],
+    );
+
+    if (results.isNotEmpty) {
+      return results.first['id'] as int;
+    }
+
+    return await db.insert('category', {
+      'name': name,
+      'type': type,
+    });
+  }
+
+  Future<int> insertCategory(String name, String type) async {
+    final db = await database;
+    return await db.insert('category', {
+      'name': name,
+      'type': type,
+    });
+  }
+
+  Future<int> updateCategory(int catId, String newName, String newType) async {
     final db = await database;
     return await db.update(
       'category',
-      {'name': newName},
+      {
+        'name': newName,
+        'type': newType,
+      },
       where: 'id = ?',
       whereArgs: [catId],
     );

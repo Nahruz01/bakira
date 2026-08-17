@@ -80,7 +80,9 @@ class _TransferPageState extends State<TransferPage> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
-    // Convert decimal input (e.g., 10.00) into integer cents (1000)
+    // Get or create a dedicated system "Transfer" category ID
+    final int transferCategoryId = await _dbHelper.getOrCreateCategory('Transfer', type: 'Transfer');
+
     final double userAmount = double.parse(_valueController.text.trim());
     final int valueInCents = (userAmount * 100).round();
 
@@ -103,24 +105,25 @@ class _TransferPageState extends State<TransferPage> {
         : _descriptionController.text.trim();
 
     await db.transaction((txn) async {
-      // Both Expense & Income side recorded in integer cents
+      // Outgoing Expense Leg
       await txn.insert('transaction_record', {
         'date': dateStr,
         'description': '$baseDescription to $toAccountName',
         'value': valueInCents,
         'transaction_type': 'Expense',
-        'category_id': null,
+        'category_id': transferCategoryId,
         'account_type_id': _fromAccountId,
         'source_vendor': toAccountName,
         'note': _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),
       });
 
+      // Incoming Income Leg
       await txn.insert('transaction_record', {
         'date': dateStr,
         'description': '$baseDescription from $fromAccountName',
         'value': valueInCents,
         'transaction_type': 'Income',
-        'category_id': null,
+        'category_id': transferCategoryId,
         'account_type_id': _toAccountId,
         'source_vendor': fromAccountName,
         'note': _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),
@@ -134,7 +137,7 @@ class _TransferPageState extends State<TransferPage> {
     );
     navigator.pop();
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(

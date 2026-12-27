@@ -6,6 +6,8 @@ import 'pages/index_page.dart';
 import 'pages/main_shell.dart';
 import 'core/db_helper.dart';
 
+// flutter run -d windows
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
